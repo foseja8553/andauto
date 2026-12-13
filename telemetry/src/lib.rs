@@ -3,7 +3,7 @@
 /// Parse a response without guessing a value from an unsupported or incomplete PID.
 /// Returns km/h, RPM, or integer percent, depending on `pid`.
 pub fn decode(response: &str, pid: u8) -> Option<i32> {
-    if !matches!(pid, 0x0c | 0x0d | 0x11 | 0x49) {
+    if !matches!(pid, 0x0c | 0x0d | 0x11 | 0x49 | 0x4a | 0x4b | 0x5a) {
         return None;
     }
     // ATH0/ATS0 responses: parse each complete line independently. Do not join
@@ -92,6 +92,13 @@ mod tests {
         assert_eq!(decode("SEARCHING...\r410D64\r>", 0x0d), Some(100));
         assert_eq!(decode("410C1A\r410C1AF8", 0x0c), Some(1726));
         assert_eq!(decode("41 49 00", 0x49), Some(0));
+    }
+    #[test]
+    fn reads_alternative_pedal_positions() {
+        assert_eq!(decode("41 4A 00", 0x4a), Some(0));
+        assert_eq!(decode("414b80", 0x4b), Some(50));
+        assert_eq!(decode("415AFF", 0x5a), Some(100));
+        assert_eq!(decode("414980", 0x4a), None);
     }
     #[test]
     fn rejects_absent_incomplete_and_unknown() {
