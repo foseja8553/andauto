@@ -3,6 +3,16 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.torquescope'
     compileSdk 35
+    buildToolsVersion '35.0.0'
+    buildTypes {
+        autoLab {
+            initWith debug
+            signingConfig signingConfigs.debug
+            applicationIdSuffix '.autolab'
+            versionNameSuffix '-auto-lab'
+            matchingFallbacks = ['debug']
+        }
+    }
     defaultConfig {
         applicationId 'com.torquescope.pitwall'
         minSdk 23
@@ -11,6 +21,8 @@ android {
         versionName '1.2'
         ndk { abiFilters 'arm64-v8a' }
     }
+    androidResources { ignoreAssetsPattern '!screenshot.png:!.git:!*.scc:!CVS:!thumbs.db:!picasa.ini:!*~' }
+    testOptions.unitTests.includeAndroidResources = true
     sourceSets.main.assets.srcDir rootProject.file('preview')
     sourceSets.main.jniLibs.srcDir layout.buildDirectory.dir('generated/rustJni')
 }
@@ -39,3 +51,11 @@ tasks.register('copyRust', Copy) {
     into generatedLibs
 }
 tasks.named('preBuild').configure { dependsOn 'copyRust' }
+
+dependencies {
+    testAutoLabImplementation 'junit:junit:4.13.2'
+    testAutoLabImplementation 'org.robolectric:robolectric:4.14.1'
+    testAutoLabImplementation 'androidx.car.app:app-testing:1.7.0'
+    autoLabImplementation 'androidx.car.app:app:1.7.0'
+    autoLabImplementation 'androidx.car.app:app-projected:1.7.0'
+}

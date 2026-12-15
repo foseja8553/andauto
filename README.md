@@ -4,6 +4,8 @@
 
 [Android APK](downloads/pitwall-prototype.apk) · [PC용 ZIP](downloads/pitwall-pc.zip)
 
+[Android Auto 실험판과 테스트 방법](ANDROID-AUTO.md) · 차량에서는 동글 상태와 주차 중 조회를 시험할 수 있습니다. 실차 호환 및 Google Play 승인 여부는 미확인입니다.
+
 ![PITWALL Racing 데모 주행](preview/screenshot.png)
 
 ## 휴대폰에서 차량 연결하기
@@ -12,7 +14,7 @@
 2. 정차 중에 휴대폰의 블루투스 설정에서 ELM327 호환 Bluetooth Classic SPP 동글을 페어링합니다.
 3. **PITWALL Racing → OBD 연결**에서 주변 기기 권한을 허용한 뒤 동글을 선택합니다. 첫 유효 응답이 오면 차량 값이 표시됩니다. 앱을 백그라운드로 보내면 통신이 종료됩니다.
 
-Android System WebView를 최신 상태로 유지하세요. 현재 앱은 휴대폰에서 작동합니다. BLE 전용 동글과 Android Auto 차량 화면 출력은 지원하지 않습니다.
+Android System WebView를 최신 상태로 유지하세요. 일반판은 휴대폰에서 작동합니다. BLE 전용 동글과 Android Auto 차량 화면 출력은 지원하지 않습니다.
 
 ## 화면 비율
 
