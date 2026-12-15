@@ -1,9 +1,12 @@
 //! Standard OBD-II mode 01 response parsing and telemetry conversion.
 
 /// Parse a response without guessing a value from an unsupported or incomplete PID.
-/// Returns km/h, RPM, absolute kPa, or integer percent, depending on `pid`.
+/// Returns km/h, RPM, absolute kPa, integer percent or packed gear data (A4).
 pub fn decode(response: &str, pid: u8) -> Option<i32> {
-    if !matches!(pid, 0x0b | 0x33 | 0x0c | 0x0d | 0x11 | 0x49 | 0x4a | 0x4b | 0x5a) {
+    if !matches!(
+        pid,
+        0x0b | 0x33 | 0x0c | 0x0d | 0x11 | 0x49 | 0x4a | 0x4b | 0x5a | 0xa4
+    ) {
         return None;
     }
     // ATH0/ATS0 responses: parse each complete line independently. Do not join
@@ -34,12 +37,34 @@ pub fn decode(response: &str, pid: u8) -> Option<i32> {
                 high = Some(nibble);
             }
         }
-        let size = if pid == 0x0c { 4 } else { 3 };
+        let size = match pid {
+            0xa4 => 6,
+            0x0c => 4,
+            _ => 3,
+        };
         if !valid || high.is_some() || count < size || bytes[0] != 0x41 || bytes[1] != pid {
             continue;
         }
         let value = i32::from(bytes[2]);
         return Some(match pid {
+            0xa4 => {
+                // A flags the supported fields. Keep the two readings atomic
+                // across JNI: high word = gear, low word = ratio in thousandths.
+                // Zero marks an absent field. Never infer direction or PRND.
+                let gear = i32::from(bytes[3] >> 4);
+                let ratio = i32::from(u16::from_be_bytes([bytes[4], bytes[5]]));
+                let mut packed = 0;
+                if value & 1 != 0 && (1..=6).contains(&gear) {
+                    packed |= gear << 16;
+                }
+                if value & 2 != 0 && (1..65535).contains(&ratio) {
+                    packed |= ratio;
+                }
+                if packed == 0 && !(value & 1 != 0 && gear == 0) {
+                    continue;
+                }
+                packed
+            }
             0x0c => (value * 256 + i32::from(bytes[3])) / 4,
             0x0b | 0x33 if value == 0 => return None,
             0x0b | 0x33 | 0x0d => value,
@@ -109,6 +134,23 @@ mod tests {
         assert_eq!(decode("410B00", 0x0b), None);
         assert_eq!(decode("413300", 0x33), None);
         assert_eq!(decode("410B65", 0x33), None);
+    }
+    #[test]
+    fn decodes_j116_gear_and_ratio_independently() {
+        assert_eq!(decode("41 A4 03 4F 03 E8", 0xa4), Some((4 << 16) | 1000));
+        assert_eq!(decode("41A40160FFFF", 0xa4), Some(6 << 16));
+        assert_eq!(decode("41A402501032", 0xa4), Some(4146));
+        assert_eq!(decode("41A401000000", 0xa4), Some(0));
+        assert_eq!(decode("41A4037002BC", 0xa4), Some(700));
+        for bad in [
+            "41A401700000",
+            "41A40340",
+            "41A4004003E8",
+            "41A40200FFFF",
+            "NO DATA",
+        ] {
+            assert_eq!(decode(bad, 0xa4), None);
+        }
     }
     #[test]
     fn rejects_absent_incomplete_and_unknown() {

@@ -11,6 +11,7 @@ final class Pids {
 
     static String request(int pid) {
         switch (pid) {
+            case 0xa4: return "01A4";
             case 0x0b: return "010B";
             case 0x33: return "0133";
             case 0x0c: return "010C";

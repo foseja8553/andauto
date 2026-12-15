@@ -16,7 +16,7 @@ mkdir -p build/manual/{classes,lib/arm64-v8a,assets} downloads
 cp telemetry/target/aarch64-linux-android/release/libpitwall_telemetry.so build/manual/lib/arm64-v8a/
 python3 - <<'PY'
 from pathlib import Path
-s=Path('app/src/main/AndroidManifest.xml').read_text().replace('<manifest ', '<manifest package="com.torquescope.pitwall" android:versionCode="11" android:versionName="1.1" ',1).replace('<uses-permission','<uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/><uses-permission',1)
+s=Path('app/src/main/AndroidManifest.xml').read_text().replace('<manifest ', '<manifest package="com.torquescope.pitwall" android:versionCode="12" android:versionName="1.2" ',1).replace('<uses-permission','<uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/><uses-permission',1)
 Path('build/manual/AndroidManifest.xml').write_text(s)
 PY
 cp preview/{index.html,dash.css,dash.js,Barlow-ExtraBoldItalic.ttf,OFL.txt} build/manual/assets/

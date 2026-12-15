@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const phone = window.Pitwall;
-const empty = () => ({speed:-1, rpm:-1, gas:-1, brake:-1, boost:null, pid:0});
+const empty = () => ({speed:-1, gear:-1, ratio:null, rpm:-1, gas:-1, brake:-1, boost:null, pid:0});
 let mode = 'waiting', paused = false, values = empty(), peak = -1, elapsed = 0;
 let history = [], windowSeconds = 20, nextSample = 0, lastTime = performance.now();
 let replay = null, playing = false, frame = 0, plotDirty = true, messageTimer;
@@ -19,7 +19,7 @@ function boostLabel(value) {
   const rounded = Math.round(value*100)/100;
   return (rounded > 0 ? '+' : '') + rounded.toFixed(2);
 }
-const sizes = {speed:3, rpm:5, gas:3, brake:3};
+const sizes = {speed:3, gear:1, rpm:5, gas:3, brake:3};
 const digits = {};
 for (const id of Object.keys(sizes)) {
   digits[id] = Array.from({length:sizes[id]}, () => {
@@ -84,7 +84,9 @@ function simulation(time) {
   const at = i => a[i]+(b[i]-a[i])*u*u*(3-2*u);
   // Synthetic gauge pressure for the demo cycle only.
   const boost = -0.58 + 1.82 * at(3)/100 * Math.min(1,at(2)/3400);
-  return {speed:at(1),rpm:at(2),gas:at(3),brake:at(4),boost,pid:73};
+  // Discrete demo shifts. No RPM-based inference on the live connection.
+  const gear = t < 3.2 ? 3 : t < 8.7 ? 4 : t < 13.15 ? 3 : t < 16.6 ? 4 : t < 18.6 ? 5 : t < 21.7 ? 4 : 3;
+  return {gear,ratio:null,speed:at(1),rpm:at(2),gas:at(3),brake:at(4),boost,pid:73};
 }
 function capture(t, data) {
   if (data.rpm>=0) peak = Math.max(peak,Math.round(data.rpm));
@@ -95,6 +97,49 @@ function capture(t, data) {
 function label(id, value) {
   if ($(id).textContent!==value) $(id).textContent = value;
 }
+const widthSettings = [$('speedWidth'), $('gearWidth')];
+function applyWidths() {
+  const [speed,gear] = widthSettings.map(input=>input.valueAsNumber);
+  const style = document.documentElement.style;
+  style.setProperty('--speed',speed);
+  style.setProperty('--gear',gear);
+  const stacked=matchMedia('(max-width:560px) and (orientation:portrait)').matches;
+  const share=Math.round(100*speed/(speed+gear));
+  label('speedPct',(stacked ? share : speed)+'%');
+  label('gearPct',(stacked ? 100-share : gear)+'%');
+  label('pedalPct',(100-speed-gear)+'%');
+}
+function saveWidths() {
+  try {
+    localStorage.setItem('pitwall.widths',JSON.stringify(widthSettings.map(input=>input.valueAsNumber)));
+  } catch { notice('이 기기에서는 화면 비율이 이번 실행에만 적용됩니다.'); }
+}
+try {
+  const saved=JSON.parse(localStorage.getItem('pitwall.widths'));
+  if(Array.isArray(saved) && saved.length===2 && saved.every(Number.isInteger)) {
+    widthSettings.forEach((input,i)=>input.value=saved[i]);
+  }
+} catch { /* Local file storage may be disabled. */ }
+applyWidths();
+for(const input of widthSettings) {
+  input.oninput=applyWidths;
+  input.onchange=saveWidths;
+}
+$('defaults').onclick=()=>{
+  for(const input of widthSettings) input.value=input.defaultValue;
+  applyWidths(); saveWidths();
+};
+function showLayout(open) {
+  $('layoutPanel').hidden=!open;
+  $('layout').setAttribute('aria-expanded',String(open));
+  if(open) {
+    if(replay) leaveReview();
+    $('controls').hidden=true;
+    $('layoutPanel').scrollIntoView({block:'nearest'});
+  }
+}
+$('layout').onclick=()=>showLayout($('layoutPanel').hidden);
+$('done').onclick=()=>showLayout(false);
 function controls() {
   const live = mode==='live' || mode==='connecting';
   const status = {demo:paused?'데모 정지':'데모 주행',manual:'직접 조작',waiting:'연결 대기',connecting:'연결 중',live:'OBD 연결됨'};
@@ -114,6 +159,7 @@ function controls() {
   if (replay) $('controls').hidden = true;
 }
 function setMode(next) {
+  showLayout(false);
   mode = next;
   if (next==='live') updated.validGas=0;
   paused = playing = false;
@@ -136,6 +182,23 @@ function setMode(next) {
   render(0,true);
   wake();
 }
+let lastGear, lastRatio, lastGearMode;
+function renderGear({gear,ratio}) {
+  if (gear===lastGear && ratio===lastRatio && lastGearMode===mode) return;
+  lastGear=gear;
+  lastRatio=ratio;
+  lastGearMode=mode;
+  const ratioOnly=ratio!==null && gear<0;
+  label('gearLabel',ratioOnly?'기어비':'GEAR');
+  $('gear').hidden=ratioOnly;
+  $('steps').hidden=ratio!==null || gear<0;
+  $('ratio').hidden=!$('steps').hidden;
+  if (!$('steps').hidden) {
+    for(const step of $('steps').children) step.classList.toggle('active',Number(step.textContent)===gear);
+  } else {
+    label('ratio',ratio!==null ? ratio.toFixed(3)+' : 1' : mode==='live' ? '단수 정보 없음' : '');
+  }
+}
 function render(dt,snap=false) {
   const data = replay ? replay.points[replay.index] : values;
   const throttle = data.pid===17;
@@ -146,6 +209,7 @@ function render(dt,snap=false) {
   const maximum = replay ? data.peak : peak;
   label('peak','최고 '+(maximum < 0 ? '—' : maximum)+' rpm');
   for (const id of Object.keys(sizes)) readout(id,data[id]);
+  renderGear(data);
   label('boost',boostLabel(data.boost));
   const targetBoost = data.boost===null ? 0 : Math.max(-1,Math.min(2,data.boost));
   const changing = !snap && !mutedMotion.matches && data.boost!==null && Math.abs(targetBoost-boostBar)>.002;
@@ -239,6 +303,10 @@ function tick(now) {
     if(mode==='demo') values=simulation(elapsed);
     if(mode==='live') {
       values.boost=relativePressure(now);
+      if(now-updated.gear>2200) {
+        values.gear=-1;
+        values.ratio=null;
+      }
       for(const id of ['gas','rpm','speed']) if(now-updated[id]>2200) values[id]=-1;
     }
     if(elapsed>=nextSample) {
@@ -307,11 +375,12 @@ $('reset').onclick=()=>{
   else setMode('waiting');
 };
 const sliders={};
-for (const [key,name,max,unit] of [['speed','속도',255,'km/h'],['rpm','회전수',8000,'rpm'],['gas','가속',100,'%'],['brake','제동',100,'%'],['boost','터보압',2,'bar']]) {
+for (const [key,name,max,unit] of [['speed','속도',255,'km/h'],['gear','기어',6,'단'],['rpm','회전수',8000,'rpm'],['gas','가속',100,'%'],['brake','제동',100,'%'],['boost','터보압',2,'bar']]) {
   const field=document.createElement('div');
   field.innerHTML='<label for="set-'+key+'">'+name+'<output></output></label><input id="set-'+key+'" type="range" min="0" max="'+max+'">';
   $('sliders').appendChild(field);
   const input=field.querySelector('input');
+  if(key==='gear') input.min=1;
   if(key==='boost') {
     input.min=-1;
     input.step=0.01;
@@ -335,7 +404,7 @@ $('manual').onclick=()=>{
   const current=values;
   if(mode!=='manual') setMode('manual');
   for(const key of Object.keys(sliders)) {
-    values[key]=key==='boost' ? Math.round((current.boost || 0)*100)/100 : Math.max(0,Math.round(current[key]));
+    values[key]=key==='boost' ? Math.round((current.boost || 0)*100)/100 : Math.max(key==='gear'?1:0,Math.round(current[key]));
     sliders[key](values[key]);
   }
   values.pid=73;
@@ -363,6 +432,14 @@ window.vehicle={
   sample(pid,value,hz,ms) {
     if (mode==='connecting' && value>=0) setMode('live');
     if(mode!=='live') return;
+    if(pid===0xa4) {
+      updated.gear=performance.now();
+      const gear=value>>16, ratio=value & 0xffff;
+      values.gear=gear>=1 && gear<=6 ? gear : -1;
+      values.ratio=value>0 && ratio>0 && ratio<65535 ? ratio/1000 : null;
+      wake();
+      return;
+    }
     if(pid===0x0b || pid===0x33) {
       const field=pid===0x0b ? 'map' : 'baro';
       pressure[field]=value>0 ? value : null;
@@ -384,9 +461,10 @@ window.vehicle={
   },
   notice
 };
-window.addEventListener('resize',drawPlot);
+window.addEventListener('resize',()=>{applyWidths(); drawPlot();});
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape') {
+    showLayout(false);
     if(replay) leaveReview();
     $('controls').hidden=true;
   }

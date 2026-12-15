@@ -4,16 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d1015">
-<title>PITWALL · TORRES J150</title>
+<title>PITWALL · TORRES J116</title>
 <link rel="stylesheet" href="dash.css">
 </head>
 <body>
 <main>
   <header>
     <div class="brand"><i></i>PITWALL</div>
-    <div class="model">TORRES <b>J150</b></div>
+    <div class="model">TORRES <b>J116</b></div>
     <span id="status" role="status">연결 대기</span>
     <button id="connect"><svg viewBox="0 0 24 24"><path d="m5 6 13 12-6 5V1l6 5L5 18"/></svg><span>OBD 연결</span></button>
+    <button id="layout" aria-label="화면 비율" title="화면 비율" aria-controls="layoutPanel" aria-expanded="false"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M10 9v11M15 9v11"/></svg><span>화면 비율</span></button>
     <button id="full" class="icon" aria-label="전체 화면"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
   </header>
   <section class="tach">
@@ -31,6 +32,12 @@
   </section>
   <section class="instruments">
     <div class="speed"><strong id="speed">—</strong><small>km/h</small></div>
+    <div class="transmission">
+      <span id="gearLabel">GEAR</span>
+      <strong id="gear">—</strong>
+      <span id="ratio"></span>
+      <span id="steps" aria-hidden="true" hidden><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b></span>
+    </div>
     <div class="pedals">
       <div class="input gas">
         <div class="row"><span id="gasLabel">가속 페달</span><strong id="gas">—</strong></div>
@@ -60,6 +67,14 @@
     <span id="detail"></span>
     <button id="review"><svg viewBox="0 0 24 24"><path d="M4 5v14h16M7 14l4-5 3 3 6-8"/></svg>기록 보기</button>
   </footer>
+  <aside id="layoutPanel" hidden>
+    <div class="row"><h2>화면 비율</h2><button id="defaults">기본값</button><button id="done">닫기</button></div>
+    <div class="widths">
+      <div><label for="speedWidth">속도 폭<output id="speedPct"></output></label><input id="speedWidth" type="range" min="30" max="46" value="38"></div>
+      <div><label for="gearWidth">기어 폭<output id="gearPct"></output></label><input id="gearWidth" type="range" min="14" max="24" value="20"></div>
+      <div class="balance"><span>페달 폭</span><output id="pedalPct"></output></div>
+    </div>
+  </aside>
   <aside id="controls" hidden>
     <div class="row"><h2>직접 조작</h2><button id="close">닫기</button></div>
     <div id="sliders"></div>

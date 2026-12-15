@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccess(false); // Android assets remain available.
         settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
         display.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return true;
