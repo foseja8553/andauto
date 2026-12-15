@@ -2,16 +2,28 @@ package com.torquescope;
 
 /** One secondary request per pedal sample. Oldest deadline wins on slow links. */
 final class PollSchedule {
-    private long speedDue, rpmDue;
+    private long speedDue, rpmDue, baroDue;
+    private long mapDue = Long.MAX_VALUE;
 
     int next(long now) {
-        if (speedDue <= now && speedDue <= rpmDue) return 0x0d;
-        if (rpmDue <= now) return 0x0c;
-        return 0;
+        long due = Math.min(Math.min(speedDue, rpmDue), Math.min(baroDue, mapDue));
+        if (due > now) return 0;
+        if (due == speedDue) return 0x0d;
+        if (due == rpmDue) return 0x0c;
+        if (due == baroDue) return 0x33;
+        return 0x0b;
     }
 
-    void completed(int pid, long now) {
-        if (pid == 0x0d) speedDue = now + 500;
-        else if (pid == 0x0c) rpmDue = now + 200;
+    void completed(int pid, long now, int value) {
+        switch (pid) {
+            case 0x0d: speedDue = now + 500; break;
+            case 0x0c: rpmDue = now + 200; break;
+            case 0x33:
+                baroDue = now + 30000;
+                // MAP is useful for boost only after a valid atmospheric reading.
+                mapDue = value > 0 ? Math.min(mapDue, now) : Long.MAX_VALUE;
+                break;
+            case 0x0b: mapDue = now + (value > 0 ? 250 : 10000); break;
+        }
     }
 }

@@ -1,12 +1,24 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const phone = window.Pitwall;
-const empty = () => ({speed:-1, rpm:-1, gas:-1, brake:-1, pid:0});
+const empty = () => ({speed:-1, rpm:-1, gas:-1, brake:-1, boost:null, pid:0});
 let mode = 'waiting', paused = false, values = empty(), peak = -1, elapsed = 0;
 let history = [], windowSeconds = 20, nextSample = 0, lastTime = performance.now();
 let replay = null, playing = false, frame = 0, plotDirty = true, messageTimer;
 const mutedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const bars = {rpm:0, gas:0, brake:0};
+let boostBar = 0;
+const pressure = {map:null, baro:null, mapAt:0, baroAt:0};
+function relativePressure(now) {
+  if (!(pressure.map > 0 && pressure.baro > 0)) return null;
+  if (now-pressure.mapAt > 2200 || now-pressure.baroAt > 35000) return null;
+  return (pressure.map-pressure.baro)/100;
+}
+function boostLabel(value) {
+  if (value === null) return '—';
+  const rounded = Math.round(value*100)/100;
+  return (rounded > 0 ? '+' : '') + rounded.toFixed(2);
+}
 const sizes = {speed:3, rpm:5, gas:3, brake:3};
 const digits = {};
 for (const id of Object.keys(sizes)) {
@@ -70,7 +82,9 @@ function simulation(time) {
   const a = cycle[end-1], b = cycle[end];
   const u = (t-a[0])/(b[0]-a[0]);
   const at = i => a[i]+(b[i]-a[i])*u*u*(3-2*u);
-  return {speed:at(1),rpm:at(2),gas:at(3),brake:at(4),pid:73};
+  // Synthetic gauge pressure for the demo cycle only.
+  const boost = -0.58 + 1.82 * at(3)/100 * Math.min(1,at(2)/3400);
+  return {speed:at(1),rpm:at(2),gas:at(3),brake:at(4),boost,pid:73};
 }
 function capture(t, data) {
   if (data.rpm>=0) peak = Math.max(peak,Math.round(data.rpm));
@@ -110,6 +124,7 @@ function setMode(next) {
   peak = -1;
   history = [];
   values = empty();
+  pressure.map = pressure.baro = null;
   if (mode==='demo') {
     for(let t=-30000;t<=0;t+=50) capture(t,simulation(t));
     values=simulation(0);
@@ -131,7 +146,12 @@ function render(dt,snap=false) {
   const maximum = replay ? data.peak : peak;
   label('peak','최고 '+(maximum < 0 ? '—' : maximum)+' rpm');
   for (const id of Object.keys(sizes)) readout(id,data[id]);
-  let moving = false;
+  label('boost',boostLabel(data.boost));
+  const targetBoost = data.boost===null ? 0 : Math.max(-1,Math.min(2,data.boost));
+  const changing = !snap && !mutedMotion.matches && data.boost!==null && Math.abs(targetBoost-boostBar)>.002;
+  boostBar = changing ? boostBar+(targetBoost-boostBar)*(1-Math.exp(-dt/22)) : targetBoost;
+  $('boostFill').style.transform = 'scaleX('+boostBar+')';
+  let moving = changing;
   for (const id of Object.keys(bars)) {
     const target = Math.max(0,Math.min(1,data[id]/(id==='rpm'?8000:100)));
     const delta = target-bars[id];
@@ -218,6 +238,7 @@ function tick(now) {
     elapsed+=dt;
     if(mode==='demo') values=simulation(elapsed);
     if(mode==='live') {
+      values.boost=relativePressure(now);
       for(const id of ['gas','rpm','speed']) if(now-updated[id]>2200) values[id]=-1;
     }
     if(elapsed>=nextSample) {
@@ -286,14 +307,19 @@ $('reset').onclick=()=>{
   else setMode('waiting');
 };
 const sliders={};
-for (const [key,name,max,unit] of [['speed','속도',255,'km/h'],['rpm','회전수',8000,'rpm'],['gas','가속',100,'%'],['brake','제동',100,'%']]) {
+for (const [key,name,max,unit] of [['speed','속도',255,'km/h'],['rpm','회전수',8000,'rpm'],['gas','가속',100,'%'],['brake','제동',100,'%'],['boost','터보압',2,'bar']]) {
   const field=document.createElement('div');
   field.innerHTML='<label for="set-'+key+'">'+name+'<output></output></label><input id="set-'+key+'" type="range" min="0" max="'+max+'">';
   $('sliders').appendChild(field);
   const input=field.querySelector('input');
+  if(key==='boost') {
+    input.min=-1;
+    input.step=0.01;
+  }
   sliders[key]=n=>{
     input.value=n;
-    field.querySelector('output').textContent=input.value+' '+unit;
+    const display = key==='boost' ? boostLabel(Number(input.value)) : input.value;
+    field.querySelector('output').textContent=display+' '+unit;
   };
   input.oninput=()=>{
     values[key]=Number(input.value);
@@ -309,7 +335,8 @@ $('manual').onclick=()=>{
   const current=values;
   if(mode!=='manual') setMode('manual');
   for(const key of Object.keys(sliders)) {
-    values[key]=Math.max(0,Math.round(current[key]));sliders[key](values[key]);
+    values[key]=key==='boost' ? Math.round((current.boost || 0)*100)/100 : Math.max(0,Math.round(current[key]));
+    sliders[key](values[key]);
   }
   values.pid=73;
   $('controls').hidden=false;
@@ -336,6 +363,14 @@ window.vehicle={
   sample(pid,value,hz,ms) {
     if (mode==='connecting' && value>=0) setMode('live');
     if(mode!=='live') return;
+    if(pid===0x0b || pid===0x33) {
+      const field=pid===0x0b ? 'map' : 'baro';
+      pressure[field]=value>0 ? value : null;
+      pressure[field+'At']=performance.now();
+      if(field==='baro' && value<=0) pressure.map=null;
+      wake();
+      return;
+    }
     const key=pid===12?'rpm':pid===13?'speed':'gas';
     updated[key]=performance.now();
     values[key]=value;

@@ -71,7 +71,7 @@ footer{border-top:1px solid var(--line)}
 #detail{margin-left:auto;text-align:right}
 aside{position:absolute;bottom:0;left:0;right:0;background:#191f28;border-top:1px solid #404955;padding:1.7vh var(--gap) 3vh;box-shadow:0 -16px 60px #0006;z-index:2}
 aside .row{gap:16px;margin-bottom:1vh}
-#sliders{display:grid;grid-template-columns:repeat(4,1fr);gap:2em}
+#sliders{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.5em}
 label{display:flex;justify-content:space-between;color:var(--dim);font-size:.93em}
 output{color:white;font-variant-numeric:tabular-nums}
 input{width:100%;margin:0;accent-color:#ff6446;height:32px;cursor:pointer}
@@ -88,7 +88,7 @@ input{width:100%;margin:0;accent-color:#ff6446;height:32px;cursor:pointer}
  .legend{margin-left:12px;gap:10px}.group button{padding:0 .65em}
  #detail{position:absolute;bottom:56px;right:16px;font-size:10px}
  footer{justify-content:space-between}button{padding:0 .65em;gap:4px}
- #sliders{grid-template-columns:1fr 1fr;gap:12px}#full{display:none}
+ #sliders{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}#full{display:none}
  header{gap:8px}.brand{font-size:21px}#connect{font-size:12px}
 }
 #replay{display:flex;align-items:center;gap:1em;min-height:11%;padding:0 var(--gap)}
@@ -102,3 +102,13 @@ input{width:100%;margin:0;accent-color:#ff6446;height:32px;cursor:pointer}
 #position{min-width:4.3em}
 @media(max-width:560px){#replay,#replay .row{gap:6px}#replay button{padding:0 .55em}}
 @media(max-height:420px){#replay{min-height:13%}#controls{padding-bottom:0}#controls .row{margin-bottom:0}}
+
+#peak{margin:0 auto 0 1.5em}
+.boost{display:flex;align-items:center;gap:.7em;font-weight:650;white-space:nowrap}
+.boost strong{min-width:3.05em;text-align:right;font-size:clamp(23px,calc(3.3 * var(--unit)),50px);color:#79ccff}
+.boost small{align-self:baseline;margin-top:.65em}
+.boostTrack{position:relative;overflow:hidden;width:clamp(70px,11vw,200px);height:.55em;background:var(--line);transform:skewX(-18deg)}
+.boostTrack:after{content:"";position:absolute;left:33.333%;top:0;bottom:0;width:1px;background:#d2e6f6}
+#boostFill{height:100%;margin-left:33.333%;width:33.333%;background:#79ccff;transform-origin:left;transform:scaleX(0)}
+@media(max-width:740px){#peak{display:none}.boost{gap:.45em}#sliders{gap:8px}}
+@media(max-width:560px){.boostTrack{display:none}.reading{gap:6px}}

@@ -4,8 +4,15 @@ package com.torquescope;
 final class Pids {
     static final int[] INPUTS = {0x49, 0x4a, 0x4b, 0x5a, 0x11};
 
+    static boolean isInput(int pid) {
+        for (int input : INPUTS) if (pid == input) return true;
+        return false;
+    }
+
     static String request(int pid) {
         switch (pid) {
+            case 0x0b: return "010B";
+            case 0x33: return "0133";
             case 0x0c: return "010C";
             case 0x0d: return "010D";
             case 0x49: return "0149";

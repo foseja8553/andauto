@@ -160,9 +160,9 @@ public class MainActivity extends Activity {
             int value = decodeObd(command(Pids.request(pid), 3000), pid);
             long now = SystemClock.elapsedRealtime();
             if (value >= 0) lastValid = now;
-            if (pid != 12 && pid != 13 && value >= 0) validCount++;
+            if (Pids.isInput(pid) && value >= 0) validCount++;
             double hz = -1;
-            if (now-windowStart >= 1000 && pid != 12 && pid != 13) {
+            if (now-windowStart >= 1000 && Pids.isInput(pid)) {
                 hz = validCount*1000.0/(now-windowStart);
                 windowStart = now;
                 validCount = 0;
@@ -199,8 +199,8 @@ public class MainActivity extends Activity {
                 if (now-lastValid > 12000) throw new IOException("No readings");
                 int secondary = schedule.next(now);
                 if (secondary != 0) {
-                    sample(secondary);
-                    schedule.completed(secondary, SystemClock.elapsedRealtime());
+                    int value = sample(secondary);
+                    schedule.completed(secondary, SystemClock.elapsedRealtime(), value);
                 } else if (gasPid == 0) {
                     // Unsupported inputs must not cause an unbounded request loop.
                     SystemClock.sleep(40);
